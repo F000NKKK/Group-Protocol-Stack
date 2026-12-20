@@ -47,9 +47,9 @@ gsp-protocol = { path = "crates/gsp", version = "1.9.2-rc2" }
 
 # External
 openmls                  = "0.9"
-openmls_rust_crypto      = "0.5"
-openmls_basic_credential = "0.5"
-openmls_traits           = "0.5"
+openmls_rust_crypto      = "0.6"
+openmls_basic_credential = "0.6"
+openmls_traits           = "0.6"
 
 ciborium    = "0.2"
 serde       = { version = "1", features = ["derive"] }
@@ -68,7 +68,7 @@ getrandom4 = { package = "getrandom", version = "0.4", default-features = false,
 
 chacha20poly1305 = "0.11"
 sha2              = "0.11"
-sframe            = { version = "1.4", default-features = false, features = ["ring"] }
+sframe            = { version = "2.0", default-features = false, features = ["ring"] }
 
 gbp-sframe = { path = "crates/gbp-sframe", version = "1.9.2-rc2" }
 gbp-proto  = { path = "crates/gbp-proto",  version = "1.9.2-rc2" }
