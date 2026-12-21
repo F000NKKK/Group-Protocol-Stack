@@ -1,0 +1,101 @@
+name: Publish Rust crates
+
+on:
+  workflow_dispatch:
+    inputs:
+      expected_sha:
+        description: Exact reviewed commit SHA
+        required: true
+        type: string
+      packages:
+        description: Space-separated crate names (explicit, no globs)
+        required: true
+        type: string
+      publish:
+        description: Publish to crates.io (unchecked = dry run)
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: crates-io-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    environment: crates-io
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        shell: bash
+        working-directory: .
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Confirm reviewed commit
+        env:
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+        run: |
+          set -euo pipefail
+          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+      - name: Select pinned Rust toolchain
+        run: |
+          if [[ ! -f rust-toolchain.toml && ! -f rust-toolchain ]]; then
+            rustup toolchain install nightly --profile minimal
+            rustup override set nightly
+          fi
+          rustup show active-toolchain
+          rustc --version
+          cargo --version
+
+      - name: Validate explicit package selection
+        env:
+          PACKAGES: ${{ inputs.packages }}
+        run: |
+          set -euo pipefail
+          if [[ ! -f Cargo.lock ]]; then cargo generate-lockfile; fi
+          cargo metadata --locked --no-deps --format-version 1 > "$RUNNER_TEMP/crates-metadata.json"
+          python3 - <<'PY'
+          import json, os, re
+          from pathlib import Path
+          root = Path(os.environ["RUNNER_TEMP"])
+          meta = json.loads((root / "crates-metadata.json").read_text())
+          names = os.environ["PACKAGES"].split()
+          assert names and len(names) == len(set(names)), "Select distinct crate names"
+          members = set(meta["workspace_members"])
+          eligible = {p["name"]: p for p in meta["packages"]
+                      if p["id"] in members and (p["publish"] is None or "crates-io" in p["publish"])}
+          for name in names:
+              assert re.fullmatch(r"[A-Za-z0-9_-]+", name) and name in eligible, f"Unknown or non-publishable: {name}"
+              print(f"{name} {eligible[name]['version']}")
+          (root / "crates-selection.txt").write_text("\n".join(names) + "\n")
+          PY
+      - name: Verify package artifacts without uploading
+        run: |
+          set -euo pipefail
+          args=()
+          while IFS= read -r name; do args+=(-p "$name"); done < "$RUNNER_TEMP/crates-selection.txt"
+          cargo publish --locked --registry crates-io --dry-run "${args[@]}"
+      - name: Authenticate via short-lived OIDC
+        if: inputs.publish
+        id: auth
+        uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+      - name: Publish reviewed versions
+        if: inputs.publish
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+        run: |
+          set -euo pipefail
+          args=()
+          while IFS= read -r name; do args+=(-p "$name"); done < "$RUNNER_TEMP/crates-selection.txt"
+          cargo publish --locked --registry crates-io "${args[@]}"
