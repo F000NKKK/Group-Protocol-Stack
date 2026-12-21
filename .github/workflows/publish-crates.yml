@@ -81,21 +81,15 @@ jobs:
           (root / "crates-selection.txt").write_text("\n".join(names) + "\n")
           PY
       - name: Verify package artifacts without uploading
-        run: |
-          set -euo pipefail
-          args=()
-          while IFS= read -r name; do args+=(-p "$name"); done < "$RUNNER_TEMP/crates-selection.txt"
-          cargo publish --locked --registry crates-io --dry-run "${args[@]}"
-      - name: Authenticate via short-lived OIDC
+        uses: F000NKKK/Substrate-Platform/.github/actions/crates-publish@e1b1a97e3f03a0419e4ff2e40685e5ddf64f2b9a
+        with:
+          workspace: ${{ github.workspace }}
+          selection: ${{ runner.temp }}/crates-selection.txt
+          dry-run: 'true'
+      - name: Publish reviewed versions with registry backoff
         if: inputs.publish
-        id: auth
-        uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
-      - name: Publish reviewed versions
-        if: inputs.publish
-        env:
-          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
-        run: |
-          set -euo pipefail
-          args=()
-          while IFS= read -r name; do args+=(-p "$name"); done < "$RUNNER_TEMP/crates-selection.txt"
-          cargo publish --locked --registry crates-io "${args[@]}"
+        uses: F000NKKK/Substrate-Platform/.github/actions/crates-publish@e1b1a97e3f03a0419e4ff2e40685e5ddf64f2b9a
+        with:
+          workspace: ${{ github.workspace }}
+          selection: ${{ runner.temp }}/crates-selection.txt
+          dry-run: 'false'
