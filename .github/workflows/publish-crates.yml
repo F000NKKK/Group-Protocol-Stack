@@ -81,14 +81,14 @@ jobs:
           (root / "crates-selection.txt").write_text("\n".join(names) + "\n")
           PY
       - name: Verify package artifacts without uploading
-        uses: F000NKKK/Substrate-Platform/.github/actions/crates-publish@e1b1a97e3f03a0419e4ff2e40685e5ddf64f2b9a
+        uses: F000NKKK/Substrate-Platform/.github/actions/crates-publish@30727e0f04e0818b65cc5036e4dd3a9d83942db0
         with:
           workspace: ${{ github.workspace }}
           selection: ${{ runner.temp }}/crates-selection.txt
           dry-run: 'true'
       - name: Publish reviewed versions with registry backoff
         if: inputs.publish
-        uses: F000NKKK/Substrate-Platform/.github/actions/crates-publish@e1b1a97e3f03a0419e4ff2e40685e5ddf64f2b9a
+        uses: F000NKKK/Substrate-Platform/.github/actions/crates-publish@30727e0f04e0818b65cc5036e4dd3a9d83942db0
         with:
           workspace: ${{ github.workspace }}
           selection: ${{ runner.temp }}/crates-selection.txt
